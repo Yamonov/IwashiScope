@@ -51,7 +51,7 @@ enum SpectrumPeakAnnotation {
         return components.joined(separator: "　")
     }
 
-    private static func labText(_ lab: Vector3) -> String {
+    static func labText(_ lab: Vector3) -> String {
         "Lab:"
             + lab.first.formatted(
                 .number.precision(.fractionLength(1))

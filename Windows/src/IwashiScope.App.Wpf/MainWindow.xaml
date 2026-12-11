@@ -201,12 +201,42 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition x:Name="HistoryColumn" Width="360" MinWidth="180" MaxWidth="800" />
                         <ColumnDefinition Width="6" />
-                        <ColumnDefinition Width="*" MinWidth="120" />
+                        <ColumnDefinition Width="*">
+                            <ColumnDefinition.Style>
+                                <Style TargetType="ColumnDefinition">
+                                    <Setter Property="MinWidth" Value="120" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ComparingHistory}" Value="True">
+                                            <Setter Property="MinWidth" Value="0" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ColumnDefinition.Style>
+                        </ColumnDefinition>
                     </Grid.ColumnDefinitions>
 
-                    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto"
-                                  HorizontalScrollBarVisibility="Disabled">
+                    <ScrollViewer x:Name="AnalysisScroll" Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                        <ScrollViewer.Style>
+                            <Style TargetType="ScrollViewer">
+                                <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ComparingHistory}" Value="True">
+                                        <Setter Property="HorizontalScrollBarVisibility" Value="Auto" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ScrollViewer.Style>
                         <StackPanel Margin="0,0,0,8">
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ComparingHistory}" Value="True">
+                                            <Setter Property="MinWidth" Value="330" />
+                                            <Setter Property="Width" Value="{Binding ViewportWidth, ElementName=AnalysisScroll}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
                             <Border Style="{StaticResource CardBorder}" Padding="0"
                                     ClipToBounds="True">
                                 <Grid>
@@ -233,7 +263,12 @@
                                         </WrapPanel>
                                         <Separator />
                                     </StackPanel>
+                                    <controls:ComparisonSpectrumChart Grid.Row="1" Margin="4,0,7,7"
+                                        Visibility="{Binding ComparingHistory, Converter={StaticResource BoolToVisibility}}"
+                                        Entries="{Binding ComparisonEntries}" Practical="{Binding UsePracticalRange}"
+                                        Configuration="{Binding YAxisConfiguration}" />
                                     <controls:SpectrumChart Grid.Row="1" Margin="4,0,7,7"
+                                        Visibility="{Binding ComparingHistory, Converter={StaticResource InverseBoolToVisibility}}"
                                                             Measurement="{Binding ActiveMeasurement}"
                                                             UsePracticalRange="{Binding UsePracticalRange}"
                                                             ShowD50="{Binding ShowD50}"
@@ -254,9 +289,34 @@
                                 </Grid>
                             </Border>
 
+                            <StackPanel Visibility="{Binding ComparingHistory, Converter={StaticResource BoolToVisibility}}">
+                                <Border Background="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}" Margin="0,12,0,0" Padding="4">
+                                    <TextBlock Text="{Binding ComparisonModeLabel}" HorizontalAlignment="Center" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource {x:Static SystemColors.HighlightTextBrushKey}}" />
+                                </Border>
+                                <Border Style="{StaticResource CardBorder}" Margin="0,12,0,0" Padding="8">
+                                    <StackPanel>
+                                        <WrapPanel HorizontalAlignment="Center">
+                                            <RadioButton x:Name="ComparisonXy" Content="{Binding XyComparisonLabel}" GroupName="ComparisonDiagram"
+                                                         IsChecked="True" Margin="4" />
+                                            <RadioButton x:Name="ComparisonLab" Content="{Binding LabComparisonLabel}" GroupName="ComparisonDiagram" Margin="4" />
+                                        </WrapPanel>
+                                        <TextBlock HorizontalAlignment="Center" FontSize="10" Text="D50 · CIE 2015 2°"
+                                                   Visibility="{Binding IsChecked, ElementName=ComparisonXy, Converter={StaticResource BoolToVisibility}}" />
+                                        <TextBlock HorizontalAlignment="Center" FontSize="10" Text="D50 · CIELAB"
+                                                   Visibility="{Binding IsChecked, ElementName=ComparisonLab, Converter={StaticResource BoolToVisibility}}" />
+                                        <controls:HistoryComparisonDiagram Comparison="{Binding Comparison}" ShowLab="{Binding IsChecked, ElementName=ComparisonLab}" />
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4">
+                                            <TextBlock Text="{Binding Maximum76Text}" Margin="0,0,16,0" />
+                                            <TextBlock Text="{Binding Maximum00Text}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
                             <Border Style="{StaticResource CardBorder}" Margin="0,16,0,0"
                                     Padding="12" ClipToBounds="True"
-                                    Visibility="{Binding IsReflectance, Converter={StaticResource BoolToVisibility}}">
+                                    Visibility="{Binding ShowsSingleReflectance, Converter={StaticResource BoolToVisibility}}">
                                 <StackPanel>
                                     <TextBlock Text="{Binding IlluminantComparisonGroupLabel}"
                                                FontWeight="SemiBold" FontSize="14" />
@@ -428,7 +488,7 @@
                             </Border>
 
                             <Border Style="{StaticResource CardBorder}" Margin="0,16,0,0" Padding="12"
-                                    Visibility="{Binding IsReflectance, Converter={StaticResource BoolToVisibility}}">
+                                    Visibility="{Binding ShowsSingleReflectance, Converter={StaticResource BoolToVisibility}}">
                                 <StackPanel DataContext="{Binding SimilarSwatches}">
                                     <StackPanel.Resources>
                                         <Style x:Key="SwatchMetricLabel" TargetType="TextBlock">
@@ -1017,7 +1077,7 @@
                                            Text="{Binding PracticalWavelengthRangeText}" />
                                 <CheckBox Grid.Row="4" Grid.ColumnSpan="2" Margin="0,5,0,0"
                                           Content="{Binding UsePracticalAreaLabel}"
-                                          IsChecked="{Binding UsePracticalRange}"
+                                          IsChecked="{Binding UsesAvailablePracticalRange}"
                                           IsEnabled="{Binding HasPracticalRange}" />
                                 <StackPanel Grid.Row="5" Grid.ColumnSpan="2" Margin="0,10,0,0">
                                     <TextBlock Text="{Binding SpectrumYAxisLabel}"
@@ -1062,6 +1122,16 @@
                                 BorderThickness="0,1,0,0">
                         <TabItem Header="{Binding MeasurementValuesLabel}">
                             <Grid>
+                                <Grid.Style>
+                                    <Style TargetType="Grid">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ComparingHistory}" Value="True">
+                                                <Setter Property="Opacity" Value="0.4" />
+                                                <Setter Property="IsEnabled" Value="False" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Grid.Style>
                                 <ScrollViewer VerticalScrollBarVisibility="Auto"
                                               Visibility="{Binding HasActiveMeasurement, Converter={StaticResource BoolToVisibility}}">
                                     <StackPanel Margin="14,10,14,16">

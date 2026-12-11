@@ -149,8 +149,15 @@ struct ReflectanceChromaticityView: View {
 }
 
 struct PhysiologicalChromaticityDiagram: View {
+    struct Marker {
+        let point: PhysiologicalChromaticityPoint
+        let color: Color?
+        let hover: MeasurementHoverInfo
+    }
+
     let point: PhysiologicalChromaticityPoint?
     let markerColor: Color?
+    var comparisonMarkers: [Marker] = []
     var confusionBand: ChromaticityConfusionBand? = nil
     var brightnessReference: ChromaticityBrightnessReference? = nil
     var showsBrightnessReference = false
@@ -210,9 +217,7 @@ struct PhysiologicalChromaticityDiagram: View {
             let scale = geometry.scale
             let plot = geometry.plot
             guard scale > 0 else { return }
-            func position(_ point: PhysiologicalChromaticityPoint) -> CGPoint {
-                CGPoint(x: plot.minX + point.x * scale, y: plot.maxY - point.y * scale)
-            }
+            let position = geometry.position
             var locus = Path()
             for sample in ChromaticityDisplayLocus.samples {
                 if locus.isEmpty { locus.move(to: position(sample.point)) }
@@ -292,18 +297,40 @@ struct PhysiologicalChromaticityDiagram: View {
                     bandContext.draw(Image(decorative:rendered.raster.image,scale:1).interpolation(.low),
                                      in:CGRect(x:-step/2,y:-radius,width:length+step,height:2*radius))
                 }
-                if CIE2006Chromaticity.xRange.contains(point.x), CIE2006Chromaticity.yRange.contains(point.y) {
-                    let location = position(point)
-                    let marker = CGRect(x: location.x - 7, y: location.y - 7, width: 14, height: 14)
-                    context.stroke(Path(ellipseIn: marker.insetBy(dx: -1, dy: -1)),
-                                   with: .color(.black.opacity(0.55)), lineWidth: 1)
-                    let fillColor = referenceGray.map { Color(cgColor: $0) } ?? markerColor
-                    if let fillColor { context.fill(Path(ellipseIn: marker), with: .color(fillColor)) }
-                    context.stroke(Path(ellipseIn: marker), with: .color(.white), lineWidth: 2)
-                }
+            }
+            func drawMarker(_ point: PhysiologicalChromaticityPoint, color: Color?) {
+                guard CIE2006Chromaticity.xRange.contains(point.x),
+                      CIE2006Chromaticity.yRange.contains(point.y) else { return }
+                let location = position(point)
+                let marker = CGRect(x: location.x - 7, y: location.y - 7, width: 14, height: 14)
+                context.stroke(Path(ellipseIn: marker.insetBy(dx: -1, dy: -1)),
+                               with: .color(.black.opacity(0.55)), lineWidth: 1)
+                if let color { context.fill(Path(ellipseIn: marker), with: .color(color)) }
+                context.stroke(Path(ellipseIn: marker), with: .color(.white), lineWidth: 2)
+            }
+            if let point {
+                drawMarker(point, color: referenceGray.map { Color(cgColor: $0) } ?? markerColor)
+            }
+            for marker in comparisonMarkers {
+                drawMarker(marker.point, color: marker.color)
             }
         }
         .aspectRatio(ChromaticityDiagramGeometry.aspectRatio, contentMode: .fit)
+        .overlay {
+            if !comparisonMarkers.isEmpty {
+                GeometryReader { reader in
+                    let geometry = ChromaticityDiagramGeometry(size: reader.size)
+                    let targets = comparisonMarkers.compactMap { marker -> ComparisonHoverTarget? in
+                        guard geometry.scale > 0, CIE2006Chromaticity.xRange.contains(marker.point.x),
+                              CIE2006Chromaticity.yRange.contains(marker.point.y) else { return nil }
+                        return .init(center: geometry.position(marker.point), info: marker.hover)
+                    }
+                    ComparisonHoverOverlay(size: reader.size) {
+                        ComparisonHoverTarget.nearest(to: $0, in: targets, radius: 8)
+                    }
+                }
+            }
+        }
         .overlay(alignment: .bottom) {
             if currentBrightnessReference != nil, displayProfile != nil, renderedBands.isEmpty {
                 Text("この画面プロファイルでは等輝度表示を計算できません。")
@@ -333,6 +360,9 @@ struct PhysiologicalChromaticityDiagram: View {
     }
 
     private var accessibilityValue: String {
+        if !comparisonMarkers.isEmpty {
+            return String(localized: "測定点 \(comparisonMarkers.count)件")
+        }
         guard let point else { return String(localized: "測定点なし") }
         if showsBrightnessReference {
             return String(localized: "タイプ別の相対輝度を均一な参考グレーで表示しています。")

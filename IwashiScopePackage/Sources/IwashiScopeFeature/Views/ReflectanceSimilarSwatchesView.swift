@@ -17,18 +17,18 @@ struct ReflectanceSimilarSwatchesView: View {
     @State private var isImporting = false
     @State private var importError: String?
 
+    var isPresented = true
     let measurement: SpotMeasurement?
 
     private var referenceLab: Vector3? {
-        guard let measurement else { return nil }
-        if let lab = measurement.lab,
-           (measurement.labWhitePoint ?? "D50").caseInsensitiveCompare("D50") == .orderedSame {
-            return lab
-        }
-        return try? ReflectanceIlluminantColorComparisonCalculator.referenceLab(for: measurement)
+        measurement?.reflectanceD50Lab
     }
 
     var body: some View {
+        if isPresented { content }
+    }
+
+    private var content: some View {
         GroupBox {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
@@ -77,7 +77,7 @@ struct ReflectanceSimilarSwatchesView: View {
             }
         }
         .accessibilityIdentifier("reflectance-similar-swatches")
-        .onChange(of: referenceLab) { updateMatches() }
+        .onChange(of: referenceLab, initial: true) { updateMatches() }
         .onChange(of: library) { updateMatches() }
         .onChange(of: ranking) { updateMatches() }
     }

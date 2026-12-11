@@ -5,6 +5,7 @@ struct CalibrationStatusView: View {
     let session: MeasurementSession
     let displayedMeasurement: SpotMeasurement?
     let displayedInstrumentIdentity: SpotreadInstrumentIdentity?
+    var comparisonHasPracticalRange = false
     @Binding var usesPracticalSpectrumRange: Bool
     @Binding var spectrumYAxisConfiguration: SpectrumYAxisConfiguration
     @Binding var namesMeasurementsAfterCapture: Bool
@@ -72,6 +73,7 @@ struct CalibrationStatusView: View {
                     identity: displayedInstrumentIdentity,
                     measurement: displayedMeasurement,
                     isWorkspace: session.phase == .workspace,
+                    comparisonHasPracticalRange: comparisonHasPracticalRange,
                     usesPracticalSpectrumRange: $usesPracticalSpectrumRange,
                     spectrumYAxisConfiguration: $spectrumYAxisConfiguration
                 )
@@ -599,6 +601,7 @@ private struct InstrumentMetadataView: View {
     let identity: SpotreadInstrumentIdentity?
     let measurement: SpotMeasurement?
     let isWorkspace: Bool
+    var comparisonHasPracticalRange = false
     @Binding var usesPracticalSpectrumRange: Bool
     @Binding var spectrumYAxisConfiguration: SpectrumYAxisConfiguration
 
@@ -672,7 +675,7 @@ private struct InstrumentMetadataView: View {
     }
 
     private var hasPracticalWavelengthRange: Bool {
-        measurement?.validatedPracticalSpectrumRange != nil
+        comparisonHasPracticalRange || measurement?.validatedPracticalSpectrumRange != nil
     }
 
     private var practicalRangeToggle: Binding<Bool> {

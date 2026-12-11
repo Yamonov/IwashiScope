@@ -8,6 +8,7 @@ struct ReflectanceIlluminantSpectrumView: View {
     @State private var appearanceMethod: ReflectanceAppearanceMethod = .ciecam16
     @State private var showsCIE2006LMS = false
 
+    var isPresented = true
     let measurement: SpotMeasurement?
     let usesPracticalSpectrumRange: Bool
     let userIlluminantStore: UserIlluminantStore
@@ -39,6 +40,10 @@ struct ReflectanceIlluminantSpectrumView: View {
     }
 
     var body: some View {
+        if isPresented { content }
+    }
+
+    private var content: some View {
         GroupBox {
             VStack(alignment: .leading, spacing: 10) {
                 sourceControls

@@ -150,7 +150,7 @@ public sealed class SimilarSwatchesViewModel : ObservableObject
         RefreshDisplayColors();
         try
         {
-            var matches = await Task.Run(() => ReferenceLab(measurement) is { } lab
+            var matches = await Task.Run(() => ReflectanceHistoryComparison.D50Lab(measurement) is { } lab
                 ? library.NearestSwatches(lab, ranking, cancellation.Token) : [], cancellation.Token);
             cancellation.Token.ThrowIfCancellationRequested();
             _matches = matches;
@@ -164,22 +164,6 @@ public sealed class SimilarSwatchesViewModel : ObservableObject
                 _comparison = null;
                 RefreshStatus();
             }
-        }
-    }
-
-    private static Vector3? ReferenceLab(SpotMeasurement? measurement)
-    {
-        if (measurement is not { Mode: MeasurementMode.Reflectance }) return null;
-        if (measurement.Lab is { IsFinite: true } lab &&
-            string.Equals(measurement.LabWhitePoint ?? "D50", "D50", StringComparison.OrdinalIgnoreCase))
-            return lab;
-        try
-        {
-            return ReflectanceIlluminantColorComparisonCalculator.ReferenceLab(measurement);
-        }
-        catch (ColorAppearanceException)
-        {
-            return null;
         }
     }
 

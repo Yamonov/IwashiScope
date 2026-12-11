@@ -346,6 +346,10 @@ struct ChromaticityDiagramGeometry {
     let scale: CGFloat
     let plot: CGRect
 
+    func position(_ point: PhysiologicalChromaticityPoint) -> CGPoint {
+        CGPoint(x: plot.minX + point.x * scale, y: plot.maxY - point.y * scale)
+    }
+
     init(size: CGSize) {
         let inset = ChromaticityConfusionBand.lineWidth / 2 + 1
         scale = max(0, min((size.width - 2 * inset) / 0.8, (size.height - 2 * inset) / 0.9))

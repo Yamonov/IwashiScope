@@ -366,12 +366,30 @@ private struct LabABPlotBackground: View {
     let whitePoint: String?
     let scale: LabABChartScale
 
+    private static let positiveAColor = Color(red: 0.84, green: 0.47, blue: 0.51)
+    // Clockwise from +a (right), through -b (bottom), -a (left), and +b (top).
+    private static let directionGradient = AngularGradient(
+        colors: [
+            positiveAColor,
+            Color(red: 0.60, green: 0.45, blue: 0.68),
+            Color(red: 0.32, green: 0.53, blue: 0.76),
+            Color(red: 0.32, green: 0.66, blue: 0.72),
+            Color(red: 0.44, green: 0.66, blue: 0.48),
+            Color(red: 0.63, green: 0.67, blue: 0.34),
+            Color(red: 0.91, green: 0.78, blue: 0.23),
+            Color(red: 0.84, green: 0.53, blue: 0.33),
+            positiveAColor
+        ],
+        center: .center
+    )
+
     var body: some View {
         LabABPlaneBackground(
             lightness: lightness,
             whitePoint: whitePoint,
             limit: scale.limit
         )
+        .border(Self.directionGradient, width: 5)
         .overlay(alignment: .topTrailing) {
             limitLabel(scale.positiveLabel)
         }

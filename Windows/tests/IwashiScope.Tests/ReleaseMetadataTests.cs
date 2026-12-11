@@ -19,7 +19,7 @@ public sealed class ReleaseMetadataTests
         var build = int.Parse(assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
             .Single(item => item.Key == "BuildNumber").Value!);
         Assert.InRange(build, 85, ushort.MaxValue - 1);
-        var expectedVersion = new Version(1, 2, 3, build);
+        var expectedVersion = new Version(1, 2, 5, build);
         Assert.Equal(expectedVersion.ToString(3), informationalVersion);
         Assert.Equal(expectedVersion.ToString(), fileVersion);
         Assert.Equal(expectedVersion, assembly.GetName().Version);

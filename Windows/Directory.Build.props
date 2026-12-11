@@ -5,13 +5,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
-    <VersionPrefix>1.2.3</VersionPrefix>
-    <Version>1.2.3</Version>
-    <ProductVersion>1.2.3</ProductVersion>
-    <IwashiScopeBuildNumber>90</IwashiScopeBuildNumber>
-    <AssemblyVersion>1.2.3.$(IwashiScopeBuildNumber)</AssemblyVersion>
-    <FileVersion>1.2.3.$(IwashiScopeBuildNumber)</FileVersion>
-    <InformationalVersion>1.2.3</InformationalVersion>
+    <VersionPrefix>1.2.5</VersionPrefix>
+    <Version>1.2.5</Version>
+    <ProductVersion>1.2.5</ProductVersion>
+    <IwashiScopeBuildNumber>96</IwashiScopeBuildNumber>
+    <AssemblyVersion>1.2.5.$(IwashiScopeBuildNumber)</AssemblyVersion>
+    <FileVersion>1.2.5.$(IwashiScopeBuildNumber)</FileVersion>
+    <InformationalVersion>1.2.5</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Authors>Yamonov</Authors>
     <Product>IwashiScope</Product>

@@ -105,6 +105,41 @@ internal static class ChartDrawing
         return ((SolidColorBrush)CriBrushes[index - 1]).Color;
     }
 
+    internal static void DrawSpectrumGrid(DrawingContext drawing, Rect bounds, Rect plot, double minimumWavelength,
+        double maximumWavelength, SpectrumYAxisScale yAxisScale, double pixelsPerDip)
+    {
+        var maximumValue = yAxisScale.UpperBound;
+        foreach (var tickValue in yAxisScale.TickValues)
+        {
+            var y = MapY(tickValue, maximumValue, plot);
+            drawing.DrawLine(GridPen, new Point(plot.Left, y), new Point(plot.Right, y));
+            DrawText(
+                drawing,
+                tickValue.ToString("0", CultureInfo.InvariantCulture),
+                new Point(bounds.Left + 4, y - 8),
+                11,
+                AxisBrush,
+                pixelsPerDip);
+        }
+
+        var xTicks = new[]
+        {
+            minimumWavelength,
+            minimumWavelength * (1 - 0.25) + maximumWavelength * 0.25,
+            minimumWavelength * (1 - 0.5) + maximumWavelength * 0.5,
+            minimumWavelength * (1 - 0.75) + maximumWavelength * 0.75,
+            maximumWavelength,
+        };
+        foreach (var tick in xTicks.Distinct())
+        {
+            var x = MapX(tick, minimumWavelength, maximumWavelength, plot);
+            drawing.DrawLine(GridPen, new Point(x, plot.Top), new Point(x, plot.Bottom));
+            var label = $"{tick:0} nm";
+            var text = Formatted(label, 11, AxisBrush, pixelsPerDip);
+            drawing.DrawText(text, new Point(x - text.Width / 2, plot.Bottom + 8));
+        }
+    }
+
     public static void DrawSpectrum(
         DrawingContext drawing,
         Rect bounds,
@@ -182,35 +217,7 @@ internal static class ChartDrawing
                 ClosedGeometry(areaPoints));
         }
 
-        foreach (var tickValue in yAxisScale.TickValues)
-        {
-            var y = MapY(tickValue, maximumValue, plot);
-            drawing.DrawLine(GridPen, new Point(plot.Left, y), new Point(plot.Right, y));
-            DrawText(
-                drawing,
-                tickValue.ToString("0", CultureInfo.InvariantCulture),
-                new Point(bounds.Left + 4, y - 8),
-                11,
-                AxisBrush,
-                pixelsPerDip);
-        }
-
-        var xTicks = new[]
-        {
-            minimumWavelength,
-            minimumWavelength + (maximumWavelength - minimumWavelength) * 0.25,
-            minimumWavelength + (maximumWavelength - minimumWavelength) * 0.5,
-            minimumWavelength + (maximumWavelength - minimumWavelength) * 0.75,
-            maximumWavelength,
-        };
-        foreach (var tick in xTicks)
-        {
-            var x = MapX(tick, minimumWavelength, maximumWavelength, plot);
-            drawing.DrawLine(GridPen, new Point(x, plot.Top), new Point(x, plot.Bottom));
-            var label = $"{tick:0} nm";
-            var text = Formatted(label, 11, AxisBrush, pixelsPerDip);
-            drawing.DrawText(text, new Point(x - text.Width / 2, plot.Bottom + 8));
-        }
+        DrawSpectrumGrid(drawing, bounds, plot, minimumWavelength, maximumWavelength, yAxisScale, pixelsPerDip);
 
         if (d50Overlay.Count > 0)
         {
@@ -1171,7 +1178,7 @@ internal static class ChartDrawing
                 MapY(sample.Value, maximumValue, plot)))
             .ToArray();
 
-    private static void DrawPolyline(DrawingContext drawing, IReadOnlyList<Point> points, Pen pen)
+    internal static void DrawPolyline(DrawingContext drawing, IReadOnlyList<Point> points, Pen pen)
     {
         if (points.Count < 2)
         {
@@ -1231,18 +1238,23 @@ internal static class ChartDrawing
         }
     }
 
-    private static double MapX(double value, double minimum, double maximum, Rect plot) =>
-        plot.Left + (value - minimum) / Math.Max(maximum - minimum, 1e-12) * plot.Width;
+    internal static double MapX(double value, double minimum, double maximum, Rect plot) =>
+        plot.Left + (minimum == maximum ? 0.5 : Fraction(value, minimum, maximum)) * plot.Width;
+
+    private static double Fraction(double value, double minimum, double maximum)
+    {
+        var scale = double.IsFinite(maximum - minimum) ? 1d : 0.5;
+        return (value * scale - minimum * scale) / Math.Max(maximum * scale - minimum * scale, double.Epsilon);
+    }
 
     private static double MapY(double value, double maximum, Rect plot) =>
         plot.Bottom - Math.Clamp(value / maximum, 0, 1) * plot.Height;
 
-    private static LinearGradientBrush SpectrumGradient(
+    internal static LinearGradientBrush SpectrumGradient(
         double minimumWavelength,
         double maximumWavelength,
         double opacity)
     {
-        var width = Math.Max(maximumWavelength - minimumWavelength, double.Epsilon);
         var wavelengths = new[] { minimumWavelength }
             .Concat(SpectrumStops
                 .Select(stop => stop.Wavelength)
@@ -1260,7 +1272,7 @@ internal static class ChartDrawing
         {
             brush.GradientStops.Add(new GradientStop(
                 SpectrumColor(wavelength),
-                (wavelength - minimumWavelength) / width));
+                Fraction(wavelength, minimumWavelength, maximumWavelength)));
         }
         brush.Freeze();
         return brush;
@@ -1375,7 +1387,7 @@ internal static class ChartDrawing
         double pixelsPerDip) =>
         drawing.DrawText(Formatted(value, size, brush, pixelsPerDip), origin);
 
-    private static FormattedText Formatted(
+    internal static FormattedText Formatted(
         string value,
         double size,
         Brush brush,

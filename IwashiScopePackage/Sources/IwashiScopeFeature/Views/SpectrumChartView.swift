@@ -65,6 +65,11 @@ struct SpectrumYAxisScale: Equatable, Sendable {
             let requiredUpperBound = automaticUpperBound.isFinite
                 ? max(1, automaticUpperBound)
                 : 1
+            if requiredUpperBound > Double.greatestFiniteMagnitude / 2 {
+                return Self(upperBound: requiredUpperBound, tickValues: (0...5).map {
+                    (Double($0) / 5) * requiredUpperBound
+                })
+            }
             let tickStep = automaticTickStep(for: requiredUpperBound)
             let intervalCount = max(
                 1,
@@ -132,6 +137,7 @@ struct SpectrumChartView: View {
     let mode: MeasurementMode
     let measurement: SpotMeasurement?
     let measurementName: String?
+    let comparison: ReflectanceHistorySpectrum?
     let calibrationCompleted: Bool
     let showsReferenceControls: Bool
     let usesPracticalSpectrumRange: Bool
@@ -147,6 +153,7 @@ struct SpectrumChartView: View {
         mode: MeasurementMode,
         measurement: SpotMeasurement?,
         measurementName: String? = nil,
+        comparison: ReflectanceHistorySpectrum? = nil,
         calibrationCompleted: Bool,
         showsReferenceControls: Bool = true,
         usesPracticalSpectrumRange: Bool = true,
@@ -157,7 +164,8 @@ struct SpectrumChartView: View {
         initialShowsCIE2006LMS: Bool = false
     ) {
         self.mode = mode
-        self.measurement = measurement
+        self.measurement = comparison == nil ? measurement : nil
+        self.comparison = comparison
         self.measurementName = measurementName
         self.calibrationCompleted = calibrationCompleted
         self.showsReferenceControls = showsReferenceControls
@@ -182,17 +190,8 @@ struct SpectrumChartView: View {
     }
 
     private var displayRange: ClosedRange<Double> {
-        if usesPracticalSpectrumRange,
-           let range = measurement?.validatedPracticalSpectrumRange {
-            return range.closedRange
-        }
-        guard let measurement,
-              measurement.spectrumStart.isFinite,
-              measurement.spectrumEnd.isFinite,
-              measurement.spectrumStart <= measurement.spectrumEnd else {
-            return SpectrumChartStyle.visibleSpectrumRange
-        }
-        return measurement.spectrumStart...measurement.spectrumEnd
+        comparison?.displayRange ?? measurement?.displaySpectrumRange(usesPracticalRange: usesPracticalSpectrumRange)
+            ?? SpectrumChartStyle.visibleSpectrumRange
     }
 
     private var visiblePeak: SpectralSample? {
@@ -233,11 +232,12 @@ struct SpectrumChartView: View {
     }
 
     private var yAxisScale: SpectrumYAxisScale {
-        let maximum = (samples + d50ReferenceSamples + d65ReferenceSamples)
+        let maximum = comparison?.maximum ?? (samples + d50ReferenceSamples + d65ReferenceSamples)
             .lazy
             .map(\.value)
             .max() ?? 1
-        let automaticUpperBound = max(1, maximum * 1.08)
+        let withHeadroom = maximum * 1.08
+        let automaticUpperBound = max(1, withHeadroom.isFinite ? withHeadroom : maximum)
         return SpectrumYAxisScale.resolve(
             automaticUpperBound: automaticUpperBound,
             configuration: yAxisConfiguration
@@ -247,11 +247,7 @@ struct SpectrumChartView: View {
     private func samplesWithinDisplayRange(
         _ source: [SpectralSample]
     ) -> [SpectralSample] {
-        let tolerance = 0.000_001
-        return source.filter { sample in
-            sample.wavelength >= displayRange.lowerBound - tolerance
-                && sample.wavelength <= displayRange.upperBound + tolerance
-        }
+        source.filter(displayRange.containsSample)
     }
 
     var body: some View {
@@ -267,7 +263,7 @@ struct SpectrumChartView: View {
                     }
                 }
 
-                if samples.isEmpty {
+                if comparison == nil && samples.isEmpty {
                     emptyState
                 } else {
                     chart
@@ -462,15 +458,21 @@ struct SpectrumChartView: View {
                         roundsPlotAreaCorners: roundsPlotAreaCorners
                     )
                 }
-                spectrumHoverOverlay(proxy: proxy)
+                if let comparison {
+                    comparisonOverlay(comparison, proxy: proxy)
+                } else {
+                    spectrumHoverOverlay(proxy: proxy)
+                }
             }
         }
         .frame(height: 400)
         .accessibilityLabel("スペクトル分布グラフ")
-        .accessibilityHint("波長ごとの測定値と、選択したD50またはD65の基準分光分布を表示します")
+        .accessibilityHint(comparison == nil
+            ? Text("波長ごとの測定値と、選択したD50またはD65の基準分光分布を表示します")
+            : Text("選択履歴の分光反射率を重ねて表示します"))
         .accessibilityValue(displaysCIE2006LMS ? "CIE 2006 LMSの参考曲線を表示中。" : "")
         .overlay(alignment: .topTrailing) {
-            if let visiblePeak {
+            if comparison == nil, let visiblePeak {
                 Text(
                     SpectrumPeakAnnotation.text(
                         measurementName: measurementName,
@@ -489,6 +491,40 @@ struct SpectrumChartView: View {
                             .opacity(0.5)
                     }
                     .padding(8)
+            }
+        }
+    }
+
+    private func comparisonOverlay(_ comparison: ReflectanceHistorySpectrum, proxy: ChartProxy) -> some View {
+        GeometryReader { geometry in
+            if let plotFrame = proxy.plotFrame {
+                let plot = geometry[plotFrame]
+                Canvas { context, _ in
+                    let patterns: [[CGFloat]] = [[], [8, 4], [1, 4], [8, 4, 1, 4], [4, 3], [12, 4, 3, 4]]
+                    for (index, curve) in comparison.curves.enumerated() {
+                        var path = Path()
+                        for sample in curve.samples {
+                            guard let x = proxy.position(forX: sample.wavelength),
+                                  let y = proxy.position(forY: sample.value) else { continue }
+                            let point = CGPoint(x: x, y: y)
+                            if curve.samples.count == 1 {
+                                context.fill(Path(ellipseIn: CGRect(x: x - 2, y: y - 2, width: 4, height: 4)), with: .color(.primary))
+                            }
+                            if path.isEmpty { path.move(to: point) } else { path.addLine(to: point) }
+                        }
+                        context.stroke(path, with: .color(.primary), style: StrokeStyle(
+                            lineWidth: 1.8, lineCap: .round, lineJoin: .round,
+                            dash: patterns[index % patterns.count]
+                        ))
+                    }
+                }
+                .frame(width: plot.width, height: plot.height)
+                .clipShape(.rect(cornerRadius: roundsPlotAreaCorners ? 6 : 0))
+                .position(x: plot.midX, y: plot.midY)
+                ComparisonSpectrumHoverView(comparison: comparison, proxy: proxy, plotSize: plot.size)
+                    .frame(width: plot.width, height: plot.height)
+                    .position(x: plot.midX, y: plot.midY)
+                SpectrumEndpointLabels(wavelengthRange: comparison.displayRange, plotRectangle: plot)
             }
         }
     }
@@ -621,6 +657,10 @@ enum SpectrumChartScale {
         guard lowerBound.isFinite, upperBound.isFinite else {
             return []
         }
+        guard upperBound > lowerBound else { return [lowerBound] }
+        // A restored wavelength range can exceed a useful number of 50 nm grid lines.
+        guard upperBound - lowerBound <= 32 * majorTickSpacing,
+              lowerBound + majorTickSpacing > lowerBound else { return [lowerBound, upperBound] }
 
         var values = [lowerBound]
         var wavelength = ceil(lowerBound / majorTickSpacing)
@@ -630,7 +670,9 @@ enum SpectrumChartScale {
             if wavelength > lowerBound + equalityTolerance {
                 values.append(wavelength)
             }
-            wavelength += majorTickSpacing
+            let next = wavelength + majorTickSpacing
+            guard next > wavelength else { break }
+            wavelength = next
         }
 
         if upperBound > lowerBound + equalityTolerance {
@@ -692,7 +734,9 @@ enum SpectrumChartStyle {
     static func gradient(for wavelengthRange: ClosedRange<Double>) -> LinearGradient {
         let lowerBound = wavelengthRange.lowerBound
         let upperBound = wavelengthRange.upperBound
-        let width = max(upperBound - lowerBound, Double.ulpOfOne)
+        let span = upperBound - lowerBound
+        let scale = span.isFinite ? 1.0 : 0.5
+        let width = max(upperBound * scale - lowerBound * scale, Double.leastNonzeroMagnitude)
         let wavelengths = [lowerBound]
             + colorStops
                 .map(\.wavelength)
@@ -705,7 +749,7 @@ enum SpectrumChartStyle {
                     Gradient.Stop(
                         color: color(at: wavelength),
                         location: CGFloat(
-                            (wavelength - lowerBound) / width
+                            (wavelength * scale - lowerBound * scale) / width
                         )
                     )
                 }
@@ -738,6 +782,32 @@ enum SpectrumChartStyle {
             )
         }
         return last.color
+    }
+}
+
+private struct ComparisonSpectrumHoverView: View {
+    let comparison: ReflectanceHistorySpectrum
+    let proxy: ChartProxy
+    let plotSize: CGSize
+
+    var body: some View {
+        ComparisonHoverOverlay(size: plotSize) { hoveredCurve(at: $0)?.hover }
+    }
+
+    private func hoveredCurve(at pointer: CGPoint) -> ReflectanceHistorySpectrum.Curve? {
+        let tolerance: CGFloat = 6
+        guard CGRect(origin: .zero, size: plotSize).contains(pointer),
+              let left = proxy.value(atX: max(0, pointer.x - tolerance), as: Double.self),
+              let right = proxy.value(atX: min(plotSize.width, pointer.x + tolerance), as: Double.self)
+        else { return nil }
+        return comparison.nearestCurve(
+            to: pointer, wavelengths: min(left, right)...max(left, right),
+            plotHeight: plotSize.height, tolerance: tolerance
+        ) { sample in
+            guard let x = proxy.position(forX: sample.wavelength),
+                  let y = proxy.position(forY: sample.value) else { return nil }
+            return CGPoint(x: x, y: y)
+        }
     }
 }
 

@@ -1,6 +1,34 @@
 {
   "sourceLanguage" : "ja",
   "strings" : {
+    "比較グラフ" : {
+      "extractionState" : "manual",
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Comparison chart" } } }
+    },
+    "a*b*平面＋L*の縦軸" : {
+      "extractionState" : "manual",
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "a*b* plane + L* axis" } } }
+    },
+    "複数選択モード" : {
+      "extractionState" : "manual",
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Multiple Selection Mode" } } }
+    },
+    "最大 ΔE76" : {
+      "extractionState" : "manual",
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Max ΔE76" } } }
+    },
+    "最大 ΔE00" : {
+      "extractionState" : "manual",
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Max ΔE00" } } }
+    },
+    "測定点 %lld件" : {
+      "extractionState" : "manual",
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Measurement points: %lld" } } }
+    },
+    "選択履歴の分光反射率を重ねて表示します" : {
+      "extractionState" : "manual",
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Overlays the spectral reflectance of the selected measurements." } } }
+    },
     "近似色" : {
       "extractionState" : "manual",
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Similar Colors" } } }

@@ -41,6 +41,7 @@ struct MeasurementWorkspaceView: View {
     @State private var pendingHistoryDeletion: MeasurementHistoryDeletionRequest?
     @State private var showsHistoryDeletionConfirmation = false
     @State private var usesPracticalSpectrumRange = true
+    @State private var comparisonDiagram = ReflectanceComparisonDiagram.chromaticity
     @State private var historyPanelWidth = MeasurementHistoryPanelLayout.initialWidth
     @State private var spectrumYAxisConfigurations =
         SpectrumYAxisConfiguration.initialByMeasurementMode
@@ -131,8 +132,14 @@ struct MeasurementWorkspaceView: View {
         }
     }
 
+    private var comparesReflectanceHistory: Bool {
+        mode == .reflectance && historyStore.selectedEntryIDs(for: mode).count > 1
+    }
+
     private var workspaceContent: some View {
-        HStack(spacing: 0) {
+        let comparing = comparesReflectanceHistory
+        let comparisonEntries = comparing ? selectedEntries : []
+        return HStack(spacing: 0) {
             MeasurementHistorySidebar(
                 mode: mode,
                 deletableEntryCount: historyStore.deletableEntryCount(for: mode),
@@ -155,18 +162,33 @@ struct MeasurementWorkspaceView: View {
                         mode: mode,
                         measurement: displayedMeasurement,
                         measurementName: displayedMeasurementName,
+                        comparison: comparing ? ReflectanceHistorySpectrum(
+                            entries: comparisonEntries, usesPracticalRange: usesPracticalSpectrumRange
+                        ) : nil,
                         calibrationCompleted: session.calibrationCompleted,
                         usesPracticalSpectrumRange: usesPracticalSpectrumRange,
                         yAxisConfiguration: spectrumYAxisConfiguration
                     )
 
                     if mode == .reflectance {
+                        if comparing {
+                            Text("複数選択モード")
+                                .font(.callout.weight(.semibold))
+                                .foregroundStyle(Color(nsColor: .selectedTextColor))
+                                .padding(.vertical, 4)
+                                .frame(maxWidth: .infinity)
+                                .background(Color(nsColor: .selectedTextBackgroundColor))
+                            ReflectanceHistoryComparisonView(entries: comparisonEntries, diagram: $comparisonDiagram)
+                        }
                         ReflectanceIlluminantSpectrumView(
+                            isPresented: !comparing,
                             measurement: displayedMeasurement,
                             usesPracticalSpectrumRange: usesPracticalSpectrumRange,
                             userIlluminantStore: userIlluminantStore
                         )
-                        ReflectanceSimilarSwatchesView(measurement: displayedMeasurement)
+                        ReflectanceSimilarSwatchesView(
+                            isPresented: !comparing, measurement: displayedMeasurement
+                        )
                     } else {
                         LightingRenderingStackView(measurement: displayedMeasurement)
                     }
@@ -184,6 +206,9 @@ struct MeasurementWorkspaceView: View {
                     displayedMeasurement: displayedMeasurement,
                     displayedInstrumentIdentity: displayedEntry?.instrumentIdentity
                         ?? session.instrumentIdentity,
+                    comparisonHasPracticalRange: comparisonEntries.contains {
+                        $0.measurement.validatedPracticalSpectrumRange != nil
+                    },
                     usesPracticalSpectrumRange: $usesPracticalSpectrumRange,
                     spectrumYAxisConfiguration: spectrumYAxisConfigurationBinding,
                     namesMeasurementsAfterCapture: $namesMeasurementsAfterCapture,
@@ -229,6 +254,8 @@ struct MeasurementWorkspaceView: View {
                 measurement: displayedMeasurement,
                 calibrationCompleted: session.calibrationCompleted
             )
+            .disabled(comparesReflectanceHistory)
+            .opacity(comparesReflectanceHistory ? 0.4 : 1)
         case .spotreadLog:
             SpotreadDebugWindowView(session: session)
         }
@@ -310,7 +337,7 @@ struct MeasurementWorkspaceView: View {
     }
 
     private var displayedMeasurement: SpotMeasurement? {
-        if session.isAveragingMeasurement {
+        if session.isAveragingMeasurement && !comparesReflectanceHistory {
             return session.latestMeasurement ?? displayedEntry?.measurement
         }
         return displayedEntry?.measurement ?? session.latestMeasurement

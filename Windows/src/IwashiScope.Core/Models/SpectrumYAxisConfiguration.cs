@@ -55,6 +55,11 @@ public readonly record struct SpectrumYAxisConfiguration(
         var requiredUpperBound = double.IsFinite(maximumValue) && maximumValue > 0
             ? Math.Max(1, maximumValue * 1.08)
             : 1;
+        if (!double.IsFinite(requiredUpperBound) || requiredUpperBound > double.MaxValue / 2)
+        {
+            return new SpectrumYAxisScale(maximumValue, Enumerable.Range(0, 6)
+                .Select(index => (index / 5.0) * maximumValue).ToArray());
+        }
         var candidate = NiceAutomaticScale(requiredUpperBound);
         return new SpectrumYAxisScale(
             candidate.UpperBound,

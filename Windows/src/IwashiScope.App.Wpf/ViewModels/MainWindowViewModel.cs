@@ -305,6 +305,8 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
         {
             if (Set(ref _mode, value))
             {
+                RefreshComparison();
+                OnPropertyChanged(nameof(ShowsSingleReflectance));
                 YAxisConfiguration = SpectrumYAxisConfiguration.ForMeasurementMode(value);
                 OnPropertyChanged(nameof(IsReflectance));
                 OnPropertyChanged(nameof(IsLighting));
@@ -333,7 +335,7 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
         {
             if (Set(ref _activeMeasurement, value))
             {
-                SimilarSwatches.SetMeasurement(value);
+                SimilarSwatches.SetMeasurement(ComparingHistory ? null : value);
                 RaiseMeasurementProperties();
                 RaiseReflectanceIlluminantProperties();
             }
@@ -357,6 +359,17 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     }
     public bool IsWorkspaceVisible => !IsModeSelectionVisible;
     public int SelectedCount => _session.History.SelectedIdsFor(Mode).Count;
+    private CancellationTokenSource? _comparisonCancellation;
+    public IReadOnlyList<MeasurementHistoryEntry> ComparisonEntries { get; private set; } = [];
+    public ReflectanceHistoryComparison? Comparison { get; private set; }
+    public bool ComparingHistory => ComparisonEntries.Count >= 2;
+    public bool ShowsSingleReflectance => IsReflectance && !ComparingHistory;
+    public string ComparisonModeLabel => T("複数選択モード", "Multiple Selection Mode");
+    public string XyComparisonLabel => T("xy色度図", "xy chromaticity diagram");
+    public string LabComparisonLabel => T("a*b*平面＋L*の縦軸", "a*b* plane + L* axis");
+    public string Maximum76Text => T("最大 ΔE76", "Max ΔE76") + "  " + (Comparison?.Maximum76?.ToString("F2") ?? "—");
+    public string Maximum00Text => T("最大 ΔE00", "Max ΔE00") + "  " + (Comparison?.Maximum00?.ToString("F2") ?? "—");
+
     public bool HasSelectedLab => SelectedEntries().Any(entry => entry.Measurement.Lab is not null);
     public bool HasSelectedSpectrum => SelectedEntries().Any(entry => entry.Measurement.Spectrum.Count > 0);
     public bool HasSelectedCri => SelectedEntries().Any(entry => entry.Measurement.Cri is not null);
@@ -369,7 +382,10 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     public bool IsBrowsingRestoredWorkspace
     {
         get => _isBrowsingRestoredWorkspace;
-        private set => Set(ref _isBrowsingRestoredWorkspace, value);
+        private set
+        {
+            if (Set(ref _isBrowsingRestoredWorkspace, value)) RaiseSessionPresentationProperties();
+        }
     }
 
     public bool UsePracticalRange
@@ -379,10 +395,17 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
         {
             if (Set(ref _usePracticalRange, value))
             {
+                OnPropertyChanged(nameof(UsesAvailablePracticalRange));
                 SaveSettingsSoon();
                 RaiseReflectanceIlluminantProperties();
             }
         }
+    }
+
+    public bool UsesAvailablePracticalRange
+    {
+        get => HasPracticalRange && UsePracticalRange;
+        set => UsePracticalRange = value;
     }
 
     public SpectrumYAxisConfiguration YAxisConfiguration
@@ -600,7 +623,7 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     }
 
     public ReflectanceIlluminantSpectrumResult? ReflectanceIlluminantResult =>
-        ReflectanceIlluminantSpectrumCalculator.Calculate(
+        ComparingHistory ? null : ReflectanceIlluminantSpectrumCalculator.Calculate(
             ActiveMeasurement,
             SelectedIlluminantSource,
             UsePracticalRange ? ActiveMeasurement?.ValidatedPracticalSpectrumRange : null);
@@ -874,12 +897,12 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
         !IsBrowsingRestoredWorkspace &&
         _session.State.Phase == MeasurementSessionPhase.CalibrationRecommended;
     public bool ShowsRetryControl =>
-        _session.State.Phase is MeasurementSessionPhase.RetryAvailable or
+        !IsBrowsingRestoredWorkspace && _session.State.Phase is MeasurementSessionPhase.RetryAvailable or
             MeasurementSessionPhase.ConfigurationRequired;
     public bool ShowsConnectControl =>
         IsBrowsingRestoredWorkspace || _session.State.Phase == MeasurementSessionPhase.Workspace;
     public bool ShowsRestartControl =>
-        _session.State.Phase is MeasurementSessionPhase.Failed or MeasurementSessionPhase.Stopped or
+        !IsBrowsingRestoredWorkspace && _session.State.Phase is MeasurementSessionPhase.Failed or MeasurementSessionPhase.Stopped or
             MeasurementSessionPhase.ConnectionCancelled;
     public bool CanCancelConnection => !IsBrowsingRestoredWorkspace && _session.CanCancelConnection;
     public string InstrumentName => ActiveEntry?.InstrumentIdentity?.DisplayName
@@ -1011,7 +1034,9 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     public bool HasEv => ActiveMeasurement?.SuggestedEv100 is not null;
     public bool HasClosestPlanckian => ActiveMeasurement?.ClosestPlanckian is not null;
     public bool HasClosestDaylight => ActiveMeasurement?.ClosestDaylight is not null;
-    public bool HasPracticalRange => ActiveMeasurement?.ValidatedPracticalSpectrumRange is not null;
+    public bool HasPracticalRange => ComparingHistory
+        ? ComparisonEntries.Any(entry => entry.Measurement.ValidatedPracticalSpectrumRange != null)
+        : ActiveMeasurement?.ValidatedPracticalSpectrumRange != null;
     public string MeasurementTimeText => ActiveMeasurement?.CapturedAt
         .ToLocalTime()
         .ToString("T", CultureInfo.CurrentCulture) ?? string.Empty;
@@ -1745,6 +1770,7 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
         await _historyPersistenceTask;
         await SaveCurrentHistoryAsync();
         await SaveSettingsAsync();
+        _comparisonCancellation?.Cancel();
         await _session.DisposeAsync();
     }
 
@@ -1863,6 +1889,11 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
         {
             NameMeasurementRequested?.Invoke(entryId);
         }
+        RaiseSessionPresentationProperties();
+    }
+
+    private void RaiseSessionPresentationProperties()
+    {
         OnPropertyChanged(nameof(StatusText));
         OnPropertyChanged(nameof(StatusTitle));
         OnPropertyChanged(nameof(StatusDetail));
@@ -1952,7 +1983,8 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
             IsRefreshingHistory = false;
         }
 
-        ActiveMeasurement = _session.IsAveragingMeasurement
+        RefreshComparison();
+        ActiveMeasurement = _session.IsAveragingMeasurement && !ComparingHistory
             ? _session.LatestMeasurement
             : ActiveEntry?.Measurement;
         RaiseReflectanceIlluminantProperties();
@@ -1982,9 +2014,50 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
         ScheduleHistoryPersistence();
     }
 
+    private void RefreshComparison()
+    {
+        IReadOnlyList<MeasurementHistoryEntry> selected = IsReflectance && SelectedCount >= 2 ? SelectedEntries() : [];
+        if (ComparisonEntries.SequenceEqual(selected)) return;
+        _comparisonCancellation?.Cancel();
+        ComparisonEntries = selected;
+        SimilarSwatches.SetMeasurement(ComparingHistory ? null : ActiveEntry?.Measurement);
+        SetComparison(null);
+        OnPropertyChanged(nameof(ComparisonEntries));
+        OnPropertyChanged(nameof(ComparingHistory));
+        OnPropertyChanged(nameof(ShowsSingleReflectance));
+        OnPropertyChanged(nameof(HasPracticalRange));
+        OnPropertyChanged(nameof(UsesAvailablePracticalRange));
+        if (ComparingHistory) _ = CalculateComparisonAsync(selected);
+    }
+
+    private async Task CalculateComparisonAsync(IReadOnlyList<MeasurementHistoryEntry> selected)
+    {
+        using var cancellation = new CancellationTokenSource();
+        _comparisonCancellation = cancellation;
+        try
+        {
+            var result = await Task.Run(() => ReflectanceHistoryComparison.Calculate(selected, cancellation.Token), cancellation.Token);
+            if (!cancellation.IsCancellationRequested) SetComparison(result);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        finally
+        {
+            if (ReferenceEquals(_comparisonCancellation, cancellation)) _comparisonCancellation = null;
+        }
+    }
+
+    private void SetComparison(ReflectanceHistoryComparison? value)
+    {
+        Comparison = value;
+        OnPropertyChanged(nameof(Comparison));
+        OnPropertyChanged(nameof(Maximum76Text));
+        OnPropertyChanged(nameof(Maximum00Text));
+    }
+
     private void Rename(Guid id, string? name)
     {
         _session.History.Rename(id, name);
+        RefreshComparison();
         OnPropertyChanged(nameof(ActiveMeasurementName));
         RaiseReflectanceIlluminantProperties();
         ScheduleHistoryPersistence();
@@ -2063,7 +2136,7 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
                      nameof(HasCri), nameof(HasTlci), nameof(HasTm30), nameof(HasLux),
                      nameof(HasCct), nameof(HasDuv), nameof(HasEv),
                      nameof(HasClosestPlanckian), nameof(HasClosestDaylight),
-                     nameof(HasPracticalRange), nameof(MeasurementTimeText),
+                     nameof(HasPracticalRange), nameof(UsesAvailablePracticalRange), nameof(MeasurementTimeText),
                      nameof(MonochromeYText), nameof(MonochromeLText),
                      nameof(ClosestPlanckianText), nameof(ClosestDaylightText),
                      nameof(CriRaText), nameof(TlciQaText), nameof(Tm30RfText),
@@ -2204,7 +2277,7 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
         _appearanceComparison = null;
         _appearanceReferenceLab = null;
         _appearanceError = null;
-        if (ActiveMeasurement is not { Mode: MeasurementMode.Reflectance } measurement) return;
+        if (ComparingHistory || ActiveMeasurement is not { Mode: MeasurementMode.Reflectance } measurement) return;
         try
         {
             _appearanceReferenceLab = ReflectanceIlluminantColorComparisonCalculator.ReferenceLab(measurement);
