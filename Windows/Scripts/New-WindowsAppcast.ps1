@@ -145,6 +145,8 @@ if ($existing.Count -ne 0) {
 }
 
 $fragment = $document.CreateDocumentFragment()
+# Older shipped apphosts do not declare Windows 10 in their compatibility manifest.
+# WinSparkle 0.9.4 uses VerifyVersionInfoW and would hide the update on Windows 10/11.
 $fragment.InnerXml = @"
 <item xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <title>IwashiScope $(Escape-Xml $Version) for Windows</title>
@@ -152,7 +154,6 @@ $fragment.InnerXml = @"
   <sparkle:releaseNotesLink>$(Escape-Xml $ReleaseNotesUrl)</sparkle:releaseNotesLink>
   <sparkle:version>$(Escape-Xml $buildVersion)</sparkle:version>
   <sparkle:shortVersionString>$(Escape-Xml $Version)</sparkle:shortVersionString>
-  <sparkle:minimumSystemVersion>10.0</sparkle:minimumSystemVersion>
   <enclosure
       url="$(Escape-Xml $installerUrl)"
       length="$($installer.Length)"

@@ -17,7 +17,6 @@
             <sparkle:releaseNotesLink>https://github.com/Yamonov/IwashiScope/releases/tag/v1.2.5</sparkle:releaseNotesLink>
             <sparkle:version>1.2.5.96</sparkle:version>
             <sparkle:shortVersionString>1.2.5</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>10.0</sparkle:minimumSystemVersion>
             <description xml:lang="en"><![CDATA[<ul>
 <li>Select multiple reflective measurements to compare their spectral reflectance curves using different line styles.</li>
 <li>Switch between the xy chromaticity diagram and the a*b* plane with an L* axis to see the maximum ΔE76 and ΔE00. Hover over a curve or point to see the measurement name and Lab values.</li>

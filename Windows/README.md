@@ -156,6 +156,12 @@ The signing private key is never stored in this repository or on the Windows
 release host. The tracked feed intentionally contains no publishable item until
 the production signature and public release URL exist.
 
+The Windows feed omits the optional minimum OS version field so older IwashiScope
+clients can discover the update. Their executable manifests do not declare Windows
+10 support, and WinSparkle 0.9.4 uses the manifest-sensitive Windows version check.
+Keep the actual supported OS versions in the download page and release notes.
+Check the published feed with the previous apphost's manifest and build version.
+
 The signing path can be tested on Windows without production material. This
 command generates a random temporary key, signs and verifies a temporary copy,
 checks a one-item and history-preserving appcast, and removes the key and all
