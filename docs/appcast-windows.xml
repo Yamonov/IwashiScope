@@ -11,6 +11,32 @@
           Each enclosure must set sparkle:os="windows-x64".
         -->
         <item>
+            <title>IwashiScope 1.2.5 for Windows</title>
+            <pubDate>Fri, 11 Dec 2026 07:32:48 +0000</pubDate>
+            <link>https://github.com/Yamonov/IwashiScope/releases/tag/v1.2.5</link>
+            <sparkle:releaseNotesLink>https://github.com/Yamonov/IwashiScope/releases/tag/v1.2.5</sparkle:releaseNotesLink>
+            <sparkle:version>1.2.5.96</sparkle:version>
+            <sparkle:shortVersionString>1.2.5</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>10.0</sparkle:minimumSystemVersion>
+            <description xml:lang="en"><![CDATA[<ul>
+<li>Select multiple reflective measurements to compare their spectral reflectance curves using different line styles.</li>
+<li>Switch between the xy chromaticity diagram and the a*b* plane with an L* axis to see the maximum ΔE76 and ΔE00. Hover over a curve or point to see the measurement name and Lab values.</li>
+<li>On Windows, opening a saved workspace now shows the correct instrument connection status and controls.</li>
+</ul>]]></description>
+            <description xml:lang="ja"><![CDATA[<ul>
+<li>反射原稿の履歴を複数選択すると、分光反射率を線種別に重ねて比較できます。</li>
+<li>xy色度図とa*b*平面・L*軸を切り替え、最大ΔE76と最大ΔE00を確認できます。スペクトル線や測定点にポインタを合わせると、履歴名とLab値を表示します。</li>
+<li>Windows版で保存履歴を開いた後、測定器の接続状態と操作ボタンが正しく切り替わるようにしました。</li>
+</ul>]]></description>
+            <enclosure
+                url="https://github.com/Yamonov/IwashiScope/releases/download/v1.2.5/IwashiScope-1.2.5-Windows-x64-Setup.exe"
+                length="68782080"
+                type="application/octet-stream"
+                sparkle:os="windows-x64"
+                sparkle:edSignature="574aum9ejjleo4aWrPIbf1479cRoRu2Hjj4dHEXviPAnvMpp2cZDPBhXtE3Q+JtZ5T5SIvqggOpGGzTk4mFBCQ=="
+            />
+        </item>
+        <item>
             <title>IwashiScope 1.2.3 for Windows</title>
             <pubDate>Mon, 09 Nov 2026 07:10:08 +0000</pubDate>
             <link>https://github.com/Yamonov/IwashiScope/releases/tag/v1.2.3</link>

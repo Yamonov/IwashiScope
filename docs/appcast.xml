@@ -6,6 +6,30 @@
         <description>IwashiScopeの署名済みアップデート情報</description>
         <language>ja</language>
         <item>
+            <title>1.2.5</title>
+            <pubDate>Fri, 11 Dec 2026 07:32:48 +0000</pubDate>
+            <link>https://github.com/Yamonov/IwashiScope/releases/tag/v1.2.5</link>
+            <sparkle:fullReleaseNotesLink>https://github.com/Yamonov/IwashiScope/releases/tag/v1.2.5</sparkle:fullReleaseNotesLink>
+            <sparkle:version>78</sparkle:version>
+            <sparkle:shortVersionString>1.2.5</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
+            <description xml:lang="en"><![CDATA[<ul>
+<li>Select multiple reflective measurements to compare their spectral reflectance curves using different line styles.</li>
+<li>Switch between the xy chromaticity diagram and the a*b* plane with an L* axis to see the maximum ΔE76 and ΔE00. Hover over a curve or point to see the measurement name and Lab values.</li>
+</ul>]]></description>
+            <description xml:lang="ja"><![CDATA[<ul>
+<li>反射原稿の履歴を複数選択すると、分光反射率を線種別に重ねて比較できます。</li>
+<li>xy色度図とa*b*平面・L*軸を切り替え、最大ΔE76と最大ΔE00を確認できます。スペクトル線や測定点にポインタを合わせると、履歴名とLab値を表示します。</li>
+</ul>]]></description>
+            <enclosure
+                url="https://github.com/Yamonov/IwashiScope/releases/download/v1.2.5/IwashiScope-1.2.5.zip"
+                length="7243595"
+                type="application/octet-stream"
+                sparkle:os="macos"
+                sparkle:edSignature="AXPj9LVTmRzp5h5+ZPPIKh+30g7Acr0aVGXuBQh3mhL3a0Y2uLLnjj2NotifWXUz7JJzM2CS2Opq6UNn+dOvAQ=="
+            />
+        </item>
+        <item>
             <title>1.2.3</title>
             <pubDate>Mon, 09 Nov 2026 07:10:08 +0000</pubDate>
             <link>https://github.com/Yamonov/IwashiScope/releases/tag/v1.2.3</link>
